@@ -64,7 +64,7 @@ cd backend
 
 ### Dedicated PostgreSQL 16 Integration Test Database
 
-PostgreSQL integration tests **never** run against the development database (`nexus_crimenet`). The test harness in [tests/postgres/conftest.py](file:///c:/Users/akshi/OneDrive/Documents/Desktop/SIH-antigravity/backend/tests/postgres/conftest.py) enforces a safety check requiring a dedicated `*_test` or `*_ci` database (defaulting to `nexus_crimenet_test`) and refuses execution if `nexus_crimenet` is targeted.
+PostgreSQL integration tests **never** run against the development database (`nexus_crimenet`). The test harness in [backend/tests/postgres/conftest.py](backend/tests/postgres/conftest.py) enforces a safety check requiring a dedicated `*_test` or `*_ci` database (defaulting to `nexus_crimenet_test`) and refuses execution if `nexus_crimenet` is targeted.
 
 ---
 
@@ -115,7 +115,7 @@ npm run build
 
 ## Troubleshooting
 
-- **Docker build `npm error ECONNRESET` or oversized context**: Both [frontend/Dockerfile](file:///c:/Users/akshi/OneDrive/Documents/Desktop/SIH-antigravity/frontend/Dockerfile) and [frontend/.dockerignore](file:///c:/Users/akshi/OneDrive/Documents/Desktop/SIH-antigravity/frontend/.dockerignore) use `npm ci`, bounded socket concurrency (`maxsockets=4`), retry/timeout flags, and exclude `node_modules/` and build/test artifacts. Rebuild with `docker compose build --no-cache`.
+- **Docker build `npm error ECONNRESET` or oversized context**: Both [frontend/Dockerfile](frontend/Dockerfile) and [frontend/.dockerignore](frontend/.dockerignore) use `npm ci`, bounded socket concurrency (`maxsockets=4`), retry/timeout flags, and exclude `node_modules/` and build/test artifacts. Rebuild with `docker compose build --no-cache`.
 - **`Connection refused` on PostgreSQL tests**: Confirm PostgreSQL 16 is listening on `127.0.0.1:5432` (`docker compose up -d db`) and verify `POSTGRES_TEST_URL` credentials match your PostgreSQL instance.
 - **`Refusing to run destructive PostgreSQL tests against database 'nexus_crimenet'`**: Ensure `POSTGRES_TEST_URL` (or `DATABASE_URL`) targets a database ending in `_test` or `_ci` so seeded dev data and volumes stay untouched.
 - **PowerShell command chaining**: Windows PowerShell 5.1 does not support `&&`; separate sequential commands with `;` or newlines.
