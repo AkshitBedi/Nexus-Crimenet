@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus-CrimeNet | AI Criminal Network Analysis System</title>
+    <!-- Local offline Vis.js network library -->
+    <script src="/static/vis-network.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --bg-panel: #0f172a;
+            --bg-card: #1e293b;
+            --border-color: #334155;
+            --primary: #38bdf8;
+            --primary-glow: rgba(56, 189, 248, 0.25);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --purple: #a855f7;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* HEADER */
+        header {
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+            z-index: 10;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo {
+            background: linear-gradient(135deg, #0284c7, #6366f1);
+            color: white;
+            font-weight: 800;
+            font-size: 16px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            letter-spacing: 1px;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+        }
+
+        .brand-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #ffffff;
+        }
+
+        .brand-subtitle {
+            font-size: 11px;
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .header-center {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .case-badge {
+            background: #1e293b;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 4px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .case-select {
+            background: #0f172a;
+            color: var(--text-main);
+            border: 1px solid var(--primary);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .auth-status-tag {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .auth-valid {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+            border: 1px solid #10b981;
+        }
+
+        .auth-denied {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border: 1px solid #ef4444;
+        }
+
+        .officer-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-left: 1px solid var(--border-color);
+            padding-left: 15px;
+        }
+
+        .officer-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #334155;
+            border: 2px solid var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: white;
+            font-size: 11px;
+        }
+
+        /* QUICK STEP WIZARD BAR */
+        .wizard-bar {
+            background: #0b1120;
+            border-bottom: 1px solid #1e293b;
+            padding: 6px 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .wizard-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--primary);
+            font-weight: 700;
+            margin-right: 5px;
+            letter-spacing: 0.5px;
+        }
+
+        .step-btn {
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .step-btn:hover {
+            background: #334155;
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .step-btn.active {
+            background: #0284c7;
+            color: white;
+            border-color: #38bdf8;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+        }
+
+        /* MAIN LAYOUT */
+        .main-container {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 150px);
+            overflow: hidden;
+        }
+
+        /* LEFT SIDEBAR: SEARCH & ENTITIES */
+        .left-panel {
+            width: 310px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .panel-section {
+            padding: 14px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .search-box {
+            position: relative;
+            margin-bottom: 10px;
+        }
+
+        .search-input {
+            width: 100%;
+            background: #0b1120;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 12px;
+            color: white;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 8px var(--primary-glow);
+        }
+
+        .quick-action-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            color: white;
+            border: none;
+            padding: 9px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+            transition: all 0.2s;
+        }
+
+        .quick-action-btn:hover {
+            opacity: 0.92;
+            transform: translateY(-1px);
+        }
+
+        .entity-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .entity-card:hover, .entity-card.selected {
+            border-color: var(--primary);
+            background: #253349;
+            transform: translateX(2px);
+        }
+
+        .entity-name {
+            font-weight: 700;
+            font-size: 13px;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .entity-role {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .priority-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .prio-high { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+        .prio-bridge { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+        .prio-coord { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7; }
+
+        /* CENTER PANEL: NETWORK GRAPH */
+        .center-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-dark);
+            position: relative;
+        }
+
+        .graph-stats-bar {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            z-index: 5;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stat-val {
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        #graph-canvas {
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 50% 50%, #111b2f 0%, #090d16 100%);
+        }
+
+        .graph-legend {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(6px);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 11px;
+            display: flex;
+            gap: 12px;
+            z-index: 5;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        /* RIGHT PANEL: EVIDENCE & GOVERNANCE */
+        .right-panel {
+            width: 440px;
+            background-color: var(--bg-panel);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .nav-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            background: #0b1120;
+        }
+
+        .nav-tab {
+            flex: 1;
+            padding: 10px 4px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-align: center;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
+        .nav-tab.active {
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+            background: var(--bg-panel);
+        }
+
+        .tab-content {
+            padding: 16px;
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* EVIDENCE CARD COMPONENTS */
+        .evidence-banner {
+            background: #1e293b;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+
+        .confidence-container {
+            margin: 10px 0;
+        }
+
+        .conf-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .conf-bar-bg {
+            height: 8px;
+            background: #334155;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .conf-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #10b981);
+            width: 87%;
+            border-radius: 4px;
+            transition: width 0.4s ease;
+        }
+
+        .signal-box {
+            background: #0f172a;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+
+        .signal-title {
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+
+        .signal-support { color: #34d399; }
+        .signal-contra { color: #fbbf24; }
+
+        .restraint-box {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            color: #fde68a;
+            border-radius: 6px;
+            padding: 10px;
+            font-size: 11px;
+            margin-top: 10px;
+            line-height: 1.4;
+        }
+
+        /* VERIFICATION & HASH DISPLAY */
+        .hash-code {
+            font-family: monospace;
+            font-size: 10px;
+            background: #090d16;
+            color: #38bdf8;
+            padding: 6px 8px;
+            border-radius: 4px;
+            word-break: break-all;
+            margin-top: 4px;
+            border: 1px solid #1e293b;
+        }
+
+        /* BOTTOM TEMPORAL TIMELINE */
+        .bottom-timeline {
+            height: 90px;
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .timeline-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .timeline-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .time-btn {
+            background: #1e293b;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .time-btn:hover {
+            border-color: var(--primary);
+            color: white;
+        }
+
+        .time-btn.active {
+            background: #0284c7;
+            border-color: #38bdf8;
+            color: white;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+        }
+
+        .timeline-alert {
+            font-size: 12px;
+            padding: 4px 12px;
+            border-radius: 4px;
+            background: rgba(56, 189, 248, 0.1);
+            color: #bae6fd;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 600px;
+        }
+
+        /* AUDIT TABLE */
+        .audit-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-top: 10px;
+        }
+
+        .audit-table th {
+            text-align: left;
+            background: #1e293b;
+            padding: 6px 8px;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .audit-table td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        /* MODAL / TOAST */
+        .toast-msg {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            background: #1e293b;
+            color: white;
+            border-left: 4px solid var(--primary);
+            padding: 12px 18px;
+            border-radius: 6px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            font-size: 13px;
+            z-index: 100;
+            display: none;
+            max-width: 350px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header>
+        <div class="brand">
+            <div class="brand-logo">NEXUS</div>
+            <div>
+                <div class="brand-title">NEXUS-CRIMENET</div>
+                <div class="brand-subtitle">Evidence-Grounded Criminal Network Intelligence</div>
+            </div>
+        </div>
+
+        <div class="header-center">
+            <div class="case-badge">
+                <span style="color: var(--text-muted);">Case:</span>
+                <select id="case-selector" class="case-select" onchange="handleCaseChange()">
+                    <option value="FIR-402">FIR-402: Interstate Extortion (Authorized)</option>
+                    <option value="FIR-999">FIR-999: State vs Test Case (Unauthorized Demo)</option>
+                </select>
+                <div id="auth-tag" class="auth-status-tag auth-valid">
+                    ✓ CASE AUTHORIZATION VERIFIED
+                </div>
+            </div>
+        </div>
+
+        <div class="officer-info">
+            <div class="officer-avatar">007</div>
+            <div>
+                <div style="font-weight: 700; color: white;">Analyst-007</div>
+                <div style="font-size: 10px;">Crime Intelligence Analyst</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- STEP-BY-STEP PRESENTATION BAR -->
+    <div class="wizard-bar">
+        <div class="wizard-title">Demo Flow:</div>
+        <button class="step-btn active" onclick="goToStep(1)">1. Officer Auth</button>
+        <button class="step-btn" onclick="goToStep(2)">2. Case FIR-402</button>
+        <button class="step-btn" onclick="goToStep(3)">3. Search Arjun</button>
+        <button class="step-btn" onclick="goToStep(4)">4. Network Graph</button>
+        <button class="step-btn" onclick="goToStep(5)">5. Hidden Links</button>
+        <button class="step-btn" onclick="goToStep(6)">6. Evidence Inspector</button>
+        <button class="step-btn" onclick="goToStep(7)">7. Bridge Node (Bilal)</button>
+        <button class="step-btn" onclick="goToStep(8)">8. Verify Evidence</button>
+        <button class="step-btn" onclick="goToStep(9)">9. Audit Trail</button>
+        <button class="step-btn" onclick="goToStep(10)">10. Denied Access (FIR-999)</button>
+    </div>
+
+    <!-- MAIN BODY -->
+    <div class="main-container">
+
+        <!-- LEFT PANEL -->
+        <div class="left-panel">
+            <div class="panel-section">
+                <div class="section-title">Investigation Search</div>
+                <div class="search-box">
+                    <input type="text" id="entity-search-input" class="search-input" placeholder="Search person, phone, UPI, vehicle..." oninput="handleSearch()">
+                </div>
+                <button class="quick-action-btn" onclick="triggerFindHiddenLinks()">
+                    <span>⚡ Discover Hidden Links</span>
+                </button>
+                <button class="step-btn" style="width: 100%; margin-top: 6px; padding: 6px;" onclick="selectEntity('P01')">
+                    Focus: Arjun Mehta (P01)
+                </button>
+            </div>
+
+            <div class="panel-section" style="flex: 1; overflow-y: auto;">
+                <div class="section-title">
+                    <span>Network Entities</span>
+                    <span style="font-size: 10px; color: var(--primary);">Seeded Synthetic</span>
+                </div>
+                <div id="entity-list">
+                    <!-- Entities populated dynamically -->
+                </div>
+            </div>
+
+            <div class="panel-section" style="background: #0b1120;">
+                <div style="font-size: 11px; color: var(--text-muted); line-height: 1.4;">
+                    <strong style="color: white;">Restraint Policy:</strong> System performs evidence-grounded assessment. Entities are labeled as network subjects or potential coordinators, not convicted criminals.
+                </div>
+            </div>
+        </div>
+
+        <!-- CENTER GRAPH PANEL -->
+        <div class="center-panel">
+            <div class="graph-stats-bar">
+                <div class="stat-item">
+                    <span>Nodes:</span>
+                    <span id="stat-nodes" class="stat-val">20</span>
+                </div>
+                <div class="stat-item">
+                    <span>Edges:</span>
+                    <span id="stat-edges" class="stat-val">21</span>
+                </div>
+                <div class="stat-item">
+                    <span>Communities:</span>
+                    <span id="stat-communities" class="stat-val">3</span>
+                </div>
+                <div class="stat-item">
+                    <span>Bridge Node:</span>
+                    <span id="stat-bridge" class="stat-val" style="color: #fbbf24;">Bilal Khan</span>
+                </div>
+                <div class="stat-item">
+                    <span style="background: #1e293b; padding: 2px 8px; border-radius: 4px; color: #38bdf8; font-size: 11px;">
+                        Engine: NetworkX + Louvain + PageRank
+                    </span>
+                </div>
+            </div>
+
+            <div id="graph-canvas"></div>
+
+            <div class="graph-legend">
+                <div class="legend-item"><div class="legend-dot" style="background: #3b82f6;"></div> Person</div>
+                <div class="legend-item"><div class="legend-dot" style="background: #10b981;"></div> Phone</div>
+                <div class="legend-item"><div class="legend-dot" style="background: #f59e0b;"></div> Vehicle</div>
+                <div class="legend-item"><div class="legend-dot" style="background: #a855f7;"></div> UPI / Account</div>
+                <div class="legend-item"><div class="legend-dot" style="background: #ec4899;"></div> Location</div>
+                <div class="legend-item"><span style="color: #ef4444; font-weight: 700;">★</span> Bridge Node</div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div class="right-panel">
+            <div class="nav-tabs">
+                <div class="nav-tab active" onclick="switchTab('evidence')">Evidence Inspector</div>
+                <div class="nav-tab" onclick="switchTab('role')">Network Role</div>
+                <div class="nav-tab" onclick="switchTab('ledger')">Blockchain Trust</div>
+                <div class="nav-tab" onclick="switchTab('audit')">Audit Log</div>
+            </div>
+
+            <!-- TAB 1: EVIDENCE INSPECTOR -->
+            <div id="tab-evidence" class="tab-content active">
+                <div class="evidence-banner">
+                    <div style="font-size: 11px; text-transform: uppercase; color: var(--primary); font-weight: 700;">
+                        Evidence-Grounded Relationship
+                    </div>
+                    <div id="ev-rel-title" style="font-size: 15px; font-weight: 700; color: white; margin: 4px 0;">
+                        Arjun Mehta ↔ Chandan Verma
+                    </div>
+                    <div id="ev-path-display" style="font-size: 12px; color: #cbd5e1; font-family: monospace; background: #0f172a; padding: 6px; border-radius: 4px; margin-top: 4px;">
+                        Arjun Mehta  --[CDR]-->  Bilal Khan  --[UPI]-->  Chandan Verma
+                    </div>
+
+                    <div class="confidence-container">
+                        <div class="conf-header">
+                            <span style="color: var(--text-muted);">Confidence Assessment:</span>
+                            <span id="ev-conf-score" style="font-weight: 700; color: #38bdf8;">87%</span>
+                        </div>
+                        <div class="conf-bar-bg">
+                            <div id="ev-conf-bar" class="conf-bar-fill"></div>
+                        </div>
+                        <div id="ev-assessment-label" style="font-size: 11px; color: #94a3b8; margin-top: 4px;">
+                            Potential indirect association via financial & communications conduit
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-title">Supporting Signals</div>
+                <div id="ev-supporting-list">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <div class="section-title" style="margin-top: 14px;">Contradictory Signals</div>
+                <div id="ev-contradictory-list">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <div class="restraint-box" id="ev-restraint-box">
+                    <strong>RESTRICTION NOTICE:</strong> No direct communication recorded between Arjun Mehta and Chandan Verma. Conclusion is grounded via multi-hop bridge evidence. Requires investigator verification prior to formal coercive action.
+                </div>
+            </div>
+
+            <!-- TAB 2: NETWORK ROLE & CENTRALITY -->
+            <div id="tab-role" class="tab-content">
+                <div class="evidence-banner">
+                    <div style="font-size: 11px; text-transform: uppercase; color: #fbbf24; font-weight: 700;">
+                        Structural Analysis
+                    </div>
+                    <div id="role-entity-name" style="font-size: 16px; font-weight: 700; color: white; margin: 4px 0;">
+                        Bilal Khan
+                    </div>
+                    <div id="role-designation" style="font-size: 13px; color: #38bdf8; font-weight: 600;">
+                        Potential Bridge / Intermediary
+                    </div>
+                </div>
+
+                <div class="signal-box">
+                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 2px;">Betweenness Centrality</div>
+                    <div id="role-betweenness" style="font-size: 18px; font-weight: 700; color: #fbbf24;">0.6412 (HIGH)</div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">
+                        Connects otherwise weakly connected network communities. Without this node, extortion sources and shell holding entities are mathematically disjoint.
+                    </div>
+                </div>
+
+                <div class="signal-box">
+                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 2px;">PageRank (Investigation Priority)</div>
+                    <div id="role-pagerank" style="font-size: 18px; font-weight: 700; color: #38bdf8;">0.1145 (Top 2)</div>
+                    <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">
+                        High structural importance across multi-modal edges (voice calls, banking transfers, and vehicle associations).
+                    </div>
+                </div>
+
+                <div class="signal-box">
+                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 2px;">Community Membership</div>
+                    <div id="role-community" style="font-size: 14px; font-weight: 700; color: #c084fc;">Operational Intermediary Cell (#2)</div>
+                </div>
+            </div>
+
+            <!-- TAB 3: BLOCKCHAIN TRUST & VERIFICATION -->
+            <div id="tab-ledger" class="tab-content">
+                <div class="evidence-banner">
+                    <div style="font-size: 11px; text-transform: uppercase; color: #10b981; font-weight: 700;">
+                        Fabric-Compatible Trust-Layer Prototype
+                    </div>
+                    <div style="font-size: 13px; color: white; margin-top: 4px;">
+                        Evidence Anchor Chain & Cryptographic Integrity
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                        Raw evidence is NEVER stored on-chain. Only immutable SHA-256 digests and provenance metadata are anchored.
+                    </div>
+                </div>
+
+                <div class="signal-box">
+                    <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">Select Evidence to Verify:</label>
+                    <select id="evidence-select-verify" class="search-input" style="padding: 6px;" onchange="loadEvidenceRecord()">
+                        <option value="CDR-1827">CDR-1827 (Arjun ↔ Bilal Call Record)</option>
+                        <option value="UPI-881">UPI-881 (Bilal ↔ Chandan Transfer ₹1.5L)</option>
+                        <option value="FIR-402">FIR-402 (Primary Extortion Narrative)</option>
+                        <option value="LOC-442">LOC-442 (Sector 18 Noida Geofence Match)</option>
+                        <option value="ANPR-501">ANPR-501 (Toll Highway Camera Capture)</option>
+                        <option value="CDR-3105">CDR-3105 (April New Burner Continuity)</option>
+                    </select>
+
+                    <div style="display: flex; gap: 8px; margin-top: 10px;">
+                        <button class="quick-action-btn" style="flex: 1; padding: 8px;" onclick="verifyEvidenceRecord(false)">
+                            ✓ VERIFY EVIDENCE
+                        </button>
+                        <button class="step-btn" style="background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #f87171;" onclick="verifyEvidenceRecord(true)">
+                            ⚠ Simulate Tamper
+                        </button>
+                    </div>
+                </div>
+
+                <div id="verification-result-box" style="display: none; margin-top: 12px;">
+                    <div id="verif-status-badge" class="auth-status-tag auth-valid" style="display: inline-flex; margin-bottom: 8px;">
+                        ✓ HASH VERIFIED
+                    </div>
+
+                    <div style="font-size: 11px; color: var(--text-muted);">Current Computed SHA-256:</div>
+                    <div id="verif-computed-hash" class="hash-code">...</div>
+
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">Ledger Block Anchored Hash:</div>
+                    <div id="verif-anchored-hash" class="hash-code">...</div>
+
+                    <div style="font-size: 11px; color: #cbd5e1; margin-top: 8px;">
+                        <strong>Provenance:</strong> <span id="verif-provenance">Verified via Ledger Block #2</span>
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                        <strong>Authorized Source:</strong> <span id="verif-source">Telecom Service Provider Gateway</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: AUDIT LOG -->
+            <div id="tab-audit" class="tab-content">
+                <div class="evidence-banner">
+                    <div style="font-size: 11px; text-transform: uppercase; color: var(--primary); font-weight: 700;">
+                        Case-Bound Authorization Trail
+                    </div>
+                    <div style="font-size: 12px; color: white; margin-top: 4px;">
+                        Smart Contract-Style Judicial Policy Audit
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                        Every entity query and graph traversal is bound to an authorized case warrant.
+                    </div>
+                </div>
+
+                <table class="audit-table">
+                    <thead>
+                        <tr>
+                            <th>Audit ID</th>
+                            <th>Officer</th>
+                            <th>Case</th>
+                            <th>Query</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="audit-table-body">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- BOTTOM TEMPORAL TIMELINE -->
+    <div class="bottom-timeline">
+        <div class="timeline-controls">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--primary);">
+                    Temporal Evolution:
+                </span>
+                <div class="timeline-buttons">
+                    <button class="time-btn active" id="time-btn-all" onclick="setTimeFilter('all')">Full Network</button>
+                    <button class="time-btn" id="time-btn-Jan" onclick="setTimeFilter('Jan')">Jan: Extortion Threat</button>
+                    <button class="time-btn" id="time-btn-Feb" onclick="setTimeFilter('Feb')">Feb: Hawala Transfers</button>
+                    <button class="time-btn" id="time-btn-Mar" onclick="setTimeFilter('Mar')">Mar: Logistics & Safehouse</button>
+                    <button class="time-btn" id="time-btn-Apr" onclick="setTimeFilter('Apr')">Apr: Burner Continuity</button>
+                </div>
+            </div>
+
+            <div id="timeline-alert-text" class="timeline-alert">
+                APRIL: Potential network continuity detected! Old burner (+91 98720 54321) decommissioned; new phone (+91 98720 54999) resumes identical contact footprint.
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted);">
+            <span>Core Breakthrough: <em>Evidence-Grounded Temporal Hidden-Link Discovery</em></span>
+            <span>Problem Statement ID: 26189 (Smart India Hackathon 2026)</span>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="toast-msg"></div>
+
+    <script>
+        // State variables
+        let networkInstance = null;
+        let currentGraphData = null;
+        let currentTimeFilter = "all";
+        let currentSelectedCase = "FIR-402";
+        let entitiesList = [];
+
+        // Initialize application
+        window.addEventListener("DOMContentLoaded", async () => {
+            await checkCaseAuthorization("FIR-402", "Session Initialization");
+            await loadGraph("all");
+            await loadEntities();
+            triggerFindHiddenLinks();
+            await refreshAuditLog();
+        });
+
+        // Show toast
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById("toast");
+            toast.innerText = msg;
+            toast.style.borderColor = isError ? "var(--danger)" : "var(--primary)";
+            toast.style.display = "block";
+            setTimeout(() => { toast.style.display = "none"; }, 3500);
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            document.querySelectorAll(".nav-tab").forEach(t => t.classList.remove("active"));
+            document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+            
+            const selectedTab = Array.from(document.querySelectorAll(".nav-tab")).find(t => t.innerText.toLowerCase().includes(tabName));
+            if (selectedTab) selectedTab.classList.add("active");
+            
+            const content = document.getElementById("tab-" + tabName);
+            if (content) content.classList.add("active");
+        }
+
+        // Case Authorization Policy Enforcement
+        async function checkCaseAuthorization(caseId, queryText = "Network Query") {
+            try {
+                const res = await fetch("/api/auth/verify-case", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        officer_id: "Analyst-007",
+                        case_id: caseId,
+                        query_text: queryText
+                    })
+                });
+                const data = await res.json();
+                
+                const authTag = document.getElementById("auth-tag");
+                if (data.authorized) {
+                    authTag.className = "auth-status-tag auth-valid";
+                    authTag.innerText = "✓ CASE AUTHORIZATION VERIFIED";
+                } else {
+                    authTag.className = "auth-status-tag auth-denied";
+                    authTag.innerText = "✗ QUERY DENIED";
+                }
+                refreshAuditLog();
+                return data;
+            } catch (err) {
+                console.error("Auth error:", err);
+                return { authorized: false };
+            }
+        }
+
+        async function handleCaseChange() {
+            const sel = document.getElementById("case-selector");
+            const newCase = sel.value;
+            currentSelectedCase = newCase;
+
+            const authRes = await checkCaseAuthorization(newCase, "Case Switch Event");
+            if (!authRes.authorized) {
+                showToast("✗ ACCESS DENIED: " + authRes.reason, true);
+                // Clear graph to visibly demonstrate access denial
+                if (networkInstance) {
+                    networkInstance.setData({ nodes: [], edges: [] });
+                }
+                document.getElementById("ev-rel-title").innerText = "ACCESS RESTRICTED";
+                document.getElementById("ev-path-display").innerText = "Unauthorized for case: " + newCase;
+                document.getElementById("ev-assessment-label").innerText = authRes.reason;
+                document.getElementById("ev-conf-score").innerText = "0%";
+                document.getElementById("ev-conf-bar").style.width = "0%";
+                document.getElementById("ev-supporting-list").innerHTML = "<div style='color:#ef4444; padding:8px;'>Policy Restriction: You lack active judicial warrant credentials for " + newCase + ".</div>";
+                document.getElementById("ev-contradictory-list").innerHTML = "";
+            } else {
+                showToast("✓ Access Authorized for " + newCase);
+                await loadGraph(currentTimeFilter);
+                triggerFindHiddenLinks();
+            }
+        }
+
+        // Load & Render Graph
+        async function loadGraph(timeFilter = "all") {
+            if (currentSelectedCase === "FIR-999") return;
+
+            currentTimeFilter = timeFilter;
+            try {
+                const res = await fetch(`/api/graph?time_filter=${timeFilter}`);
+                const data = await res.json();
+                currentGraphData = data;
+
+                // Update stats
+                document.getElementById("stat-nodes").innerText = data.node_count;
+                document.getElementById("stat-edges").innerText = data.edge_count;
+                document.getElementById("stat-communities").innerText = data.community_count;
+                document.getElementById("stat-bridge").innerText = data.top_bridge;
+                if (data.temporal_alert) {
+                    document.getElementById("timeline-alert-text").innerText = data.temporal_alert;
+                }
+
+                // Render with Vis.js
+                const container = document.getElementById("graph-canvas");
+                const visData = {
+                    nodes: new vis.DataSet(data.nodes),
+                    edges: new vis.DataSet(data.edges)
+                };
+
+                const options = {
+                    nodes: {
+                        font: { color: "#ffffff", size: 12, face: "sans-serif" },
+                        borderWidth: 2,
+                        shadow: true
+                    },
+                    edges: {
+                        font: { color: "#94a3b8", size: 10, align: "middle" },
+                        smooth: { type: "continuous" },
+                        arrows: { to: { enabled: true, scaleFactor: 0.5 } }
+                    },
+                    physics: {
+                        solver: "forceAtlas2Based",
+                        forceAtlas2Based: {
+                            gravitationalConstant: -40,
+                            centralGravity: 0.008,
+                            springLength: 100,
+                            springConstant: 0.08
+                        },
+                        stabilization: { iterations: 100 }
+                    },
+                    interaction: {
+                        hover: true,
+                        tooltipDelay: 100,
+                        zoomView: true
+                    }
+                };
+
+                if (networkInstance) {
+                    networkInstance.destroy();
+                }
+                networkInstance = new vis.Network(container, visData, options);
+
+                // Click node handler
+                networkInstance.on("click", (params) => {
+                    if (params.nodes.length > 0) {
+                        const nodeId = params.nodes[0];
+                        selectEntity(nodeId);
+                    } else if (params.edges.length > 0) {
+                        const edgeId = params.edges[0];
+                        const edge = data.edges.find(e => e.id === edgeId);
+                        if (edge && edge.evidence_id) {
+                            switchTab("ledger");
+                            document.getElementById("evidence-select-verify").value = edge.evidence_id;
+                            verifyEvidenceRecord(false);
+                        }
+                    }
+                });
+
+            } catch (err) {
+                console.error("Error loading graph:", err);
+            }
+        }
+
+        // Entity Management
+        async function loadEntities() {
+            try {
+                const res = await fetch("/api/search?q=");
+                const data = await res.json();
+                entitiesList = data.results;
+                renderEntityList(entitiesList);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderEntityList(list) {
+            const container = document.getElementById("entity-list");
+            container.innerHTML = "";
+
+            list.forEach(item => {
+                let badgeClass = "prio-high";
+                let badgeText = "Entity";
+
+                if (item.id === "P01") { badgeClass = "prio-high"; badgeText = "PRIORITY"; }
+                else if (item.id === "P02") { badgeClass = "prio-bridge"; badgeText = "BRIDGE"; }
+                else if (item.id === "P03") { badgeClass = "prio-coord"; badgeText = "COORDINATOR"; }
+                else if (item.category === "Phone") { badgeClass = "prio-coord"; badgeText = "PHONE"; }
+                else if (item.category === "Vehicle") { badgeClass = "prio-bridge"; badgeText = "VEHICLE"; }
+                else if (item.category === "UPI") { badgeClass = "prio-high"; badgeText = "UPI"; }
+
+                const div = document.createElement("div");
+                div.className = "entity-card";
+                div.onclick = () => selectEntity(item.id);
+                div.innerHTML = `
+                    <div class="entity-name">
+                        <span>${item.label}</span>
+                        <span class="priority-badge ${badgeClass}">${badgeText}</span>
+                    </div>
+                    <div class="entity-role">${item.role_hint || item.category} (${item.id})</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function handleSearch() {
+            const query = document.getElementById("entity-search-input").value.toLowerCase();
+            const filtered = entitiesList.filter(e => 
+                e.label.toLowerCase().includes(query) || 
+                e.id.toLowerCase().includes(query) ||
+                (e.role_hint && e.role_hint.toLowerCase().includes(query))
+            );
+            renderEntityList(filtered);
+        }
+
+        function selectEntity(nodeId) {
+            if (!currentGraphData) return;
+            const node = currentGraphData.nodes.find(n => n.id === nodeId);
+            if (!node) return;
+
+            // Highlight node in graph
+            if (networkInstance) {
+                networkInstance.focus(nodeId, { scale: 1.2, animation: true });
+                networkInstance.selectNodes([nodeId]);
+            }
+
+            // Populate role tab
+            document.getElementById("role-entity-name").innerText = `${node.label} (${node.id})`;
+            document.getElementById("role-designation").innerText = node.role_designation;
+            document.getElementById("role-betweenness").innerText = `${node.betweenness} ${node.is_bridge ? '(CRITICAL BRIDGE)' : ''}`;
+            document.getElementById("role-pagerank").innerText = `${node.pagerank} (${node.investigation_priority})`;
+            document.getElementById("role-community").innerText = `Cluster #${node.community} (${node.role_description})`;
+
+            // If user clicked Bilal Khan, show role tab
+            if (nodeId === "P02") {
+                switchTab("role");
+            }
+        }
+
+        // FIND HIDDEN LINKS (CORE DEMO FEATURE)
+        async function triggerFindHiddenLinks() {
+            if (currentSelectedCase === "FIR-999") {
+                showToast("Cannot query: Case authorization denied.", true);
+                return;
+            }
+
+            try {
+                const res = await fetch("/api/hidden-link?source_id=P01&target_id=P03");
+                const data = await res.json();
+                const hl = data.hidden_link;
+                const ev = data.evidence_evaluation;
+
+                // Highlight hidden path in network
+                if (networkInstance && hl.path_node_ids) {
+                    networkInstance.selectNodes(hl.path_node_ids);
+                    networkInstance.fit({ nodes: hl.path_node_ids, animation: true });
+                }
+
+                // Update Evidence Inspector
+                document.getElementById("ev-rel-title").innerText = `${ev.source_name} ↔ ${ev.target_name}`;
+                document.getElementById("ev-path-display").innerText = ev.path_display;
+                document.getElementById("ev-conf-score").innerText = ev.confidence_label;
+                document.getElementById("ev-conf-bar").style.width = `${ev.confidence}%`;
+                document.getElementById("ev-assessment-label").innerText = ev.assessment;
+
+                // Supporting signals
+                const suppContainer = document.getElementById("ev-supporting-list");
+                suppContainer.innerHTML = "";
+                ev.supporting_signals.forEach(s => {
+                    const div = document.createElement("div");
+                    div.className = "signal-box";
+                    div.innerHTML = `
+                        <div class="signal-title signal-support">
+                            <span>✓</span>
+                            <span>${s.signal}</span>
+                            <span style="font-size:10px; background:#064e3b; color:#6ee7b7; padding:1px 5px; border-radius:3px; margin-left:auto;">${s.evidence_id}</span>
+                        </div>
+                        <div style="color: #cbd5e1; font-size: 11px;">${s.detail}</div>
+                    `;
+                    suppContainer.appendChild(div);
+                });
+
+                // Contradictory signals
+                const contraContainer = document.getElementById("ev-contradictory-list");
+                contraContainer.innerHTML = "";
+                ev.contradictory_signals.forEach(c => {
+                    const div = document.createElement("div");
+                    div.className = "signal-box";
+                    div.innerHTML = `
+                        <div class="signal-title signal-contra">
+                            <span>⚠</span>
+                            <span>${c.signal}</span>
+                        </div>
+                        <div style="color: #fde68a; font-size: 11px;">${c.detail}</div>
+                        <div style="color: #94a3b8; font-size: 10px; margin-top:2px;"><em>Impact: ${c.impact}</em></div>
+                    `;
+                    contraContainer.appendChild(div);
+                });
+
+                document.getElementById("ev-restraint-box").innerText = "RESTRICTION NOTICE: " + ev.restraint_notice;
+
+                switchTab("evidence");
+                showToast("⚡ Hidden Link Discovered: Arjun → Bilal → Chandan (2 Hops)");
+
+            } catch (err) {
+                console.error("Error finding hidden links:", err);
+            }
+        }
+
+        // VERIFY EVIDENCE (BLOCKCHAIN / LEDGER DEMO)
+        async function verifyEvidenceRecord(isTamper = false) {
+            const evid = document.getElementById("evidence-select-verify").value;
+            try {
+                const res = await fetch("/api/evidence/verify", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ evidence_id: evid, test_tamper: isTamper })
+                });
+                const data = await res.json();
+
+                const box = document.getElementById("verification-result-box");
+                box.style.display = "block";
+
+                const badge = document.getElementById("verif-status-badge");
+                badge.className = data.verified ? "auth-status-tag auth-valid" : "auth-status-tag auth-denied";
+                badge.innerText = data.status_label;
+
+                document.getElementById("verif-computed-hash").innerText = data.computed_hash;
+                document.getElementById("verif-anchored-hash").innerText = data.anchored_hash;
+                document.getElementById("verif-provenance").innerText = data.provenance;
+                document.getElementById("verif-source").innerText = data.source;
+
+                if (data.verified) {
+                    showToast(`✓ Evidence ${evid} verified against immutable ledger block #${data.block_index}`);
+                } else {
+                    showToast(`⚠ TAMPER ALERT: Hash mismatch for ${evid}!`, true);
+                }
+            } catch (err) {
+                console.error("Verify evidence error:", err);
+            }
+        }
+
+        function loadEvidenceRecord() {
+            verifyEvidenceRecord(false);
+        }
+
+        // REFRESH AUDIT LOG
+        async function refreshAuditLog() {
+            try {
+                const res = await fetch("/api/audit");
+                const data = await res.json();
+                const tbody = document.getElementById("audit-table-body");
+                tbody.innerHTML = "";
+
+                data.audit_trail.forEach(entry => {
+                    const tr = document.createElement("tr");
+                    const isAuth = entry.status === "AUTHORIZED";
+                    tr.innerHTML = `
+                        <td style="font-family: monospace; color: var(--primary);">${entry.audit_id}</td>
+                        <td>${entry.officer_id}</td>
+                        <td><strong>${entry.case_id}</strong></td>
+                        <td style="color: #cbd5e1;">${entry.query}</td>
+                        <td>
+                            <span class="${isAuth ? 'auth-valid' : 'auth-denied'}" style="padding:2px 6px; border-radius:3px; font-weight:700;">
+                                ${entry.status}
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // TIMELINE TIME FILTER
+        function setTimeFilter(filter) {
+            document.querySelectorAll(".time-btn").forEach(b => b.classList.remove("active"));
+            const btn = document.getElementById("time-btn-" + filter);
+            if (btn) btn.classList.add("active");
+            loadGraph(filter);
+        }
+
+        // STEP-BY-STEP PRESENTATION WIZARD CONTROLLER
+        async function goToStep(step) {
+            document.querySelectorAll(".wizard-bar .step-btn").forEach((b, idx) => {
+                b.classList.toggle("active", idx + 1 === step);
+            });
+
+            switch(step) {
+                case 1:
+                    // Officer Auth
+                    showToast("Step 1: Authenticated Investigator Analyst-007 (Crime Intelligence Analyst)");
+                    switchTab("audit");
+                    break;
+                case 2:
+                    // Case FIR-402
+                    document.getElementById("case-selector").value = "FIR-402";
+                    await handleCaseChange();
+                    showToast("Step 2: Case FIR-402 selected. Case-bound authorization verified.");
+                    break;
+                case 3:
+                    // Search Arjun
+                    document.getElementById("entity-search-input").value = "Arjun";
+                    handleSearch();
+                    selectEntity("P01");
+                    showToast("Step 3: Searched primary subject Arjun Mehta.");
+                    break;
+                case 4:
+                    // Network Graph
+                    setTimeFilter("all");
+                    showToast("Step 4: Interactive multi-source knowledge graph loaded.");
+                    break;
+                case 5:
+                    // Hidden Links
+                    triggerFindHiddenLinks();
+                    break;
+                case 6:
+                    // Evidence Inspector
+                    switchTab("evidence");
+                    showToast("Step 6: Evidence Inspector opened. Explains WHY link is surfaced.");
+                    break;
+                case 7:
+                    // Bridge Node Bilal
+                    selectEntity("P02");
+                    switchTab("role");
+                    showToast("Step 7: Bilal Khan surfaced as high betweenness bridge node.");
+                    break;
+                case 8:
+                    // Verify Evidence
+                    switchTab("ledger");
+                    document.getElementById("evidence-select-verify").value = "CDR-1827";
+                    verifyEvidenceRecord(false);
+                    showToast("Step 8: Cryptographic SHA-256 evidence integrity verified.");
+                    break;
+                case 9:
+                    // Audit Trail
+                    switchTab("audit");
+                    refreshAuditLog();
+                    showToast("Step 9: Immutable case-bound query audit trail.");
+                    break;
+                case 10:
+                    // Denied Access FIR-999
+                    document.getElementById("case-selector").value = "FIR-999";
+                    await handleCaseChange();
+                    showToast("Step 10: Policy Engine Denies Query: No warrant for FIR-999!", true);
+                    break;
+            }
+        }
+    </script>
+</body>
+</html>

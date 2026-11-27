@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  backend:
+    name: Backend Lint, Migrate, Unit & PostgreSQL 16 Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+          POSTGRES_DB: nexus_crimenet_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d nexus_crimenet_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:ci_postgres_password@localhost:5432/nexus_crimenet_ci
+      POSTGRES_TEST_URL: postgresql+psycopg://postgres:ci_postgres_password@localhost:5432/nexus_crimenet_ci
+      REQUIRE_POSTGRES_TESTS: "1"
+      JWT_SECRET_KEY: ci-ephemeral-signing-secret-do-not-use-in-prod
+      ENVIRONMENT: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Wait for PostgreSQL 16 readiness
+        working-directory: backend
+        run: |
+          python -c "
+          import time, psycopg
+          for i in range(15):
+              try:
+                  with psycopg.connect('postgresql://postgres:ci_postgres_password@localhost:5432/nexus_crimenet_ci', connect_timeout=2) as c:
+                      c.execute('SELECT 1')
+                      print('PostgreSQL 16 ready')
+                      raise SystemExit(0)
+              except Exception as exc:
+                  print(f'Waiting for PostgreSQL ({i + 1}/15): {exc}')
+                  time.sleep(2)
+          raise SystemExit(1)
+          "
+
+      - name: Lint backend with Ruff
+        working-directory: backend
+        run: ruff check .
+
+      - name: Apply Alembic migrations to PostgreSQL 16
+        working-directory: backend
+        run: alembic upgrade head
+
+      - name: Seed synthetic demo data (idempotency check)
+        working-directory: backend
+        env:
+          SEED_ANALYST_PASSWORD: ci-synthetic-analyst-pass
+          SEED_SUPERVISOR_PASSWORD: ci-synthetic-supervisor-pass
+          SEED_ADMIN_PASSWORD: ci-synthetic-admin-pass
+        run: |
+          python -m app.db.seed
+          python -m app.db.seed
+
+      - name: Run SQLite & domain unit/API tests
+        working-directory: backend
+        run: pytest -m "not postgres" --tb=short
+
+      - name: Run PostgreSQL 16 integration tests
+        working-directory: backend
+        run: pytest -m postgres --tb=short
+
+  frontend:
+    name: Frontend Lint, Typecheck, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run ESLint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Run Vitest + MSW test suite
+        working-directory: frontend
+        run: npm test
+
+      - name: Build production Vite bundle
+        working-directory: frontend
+        run: npm run build

@@ -1,0 +1,108 @@
+"""Shared domain enumerations."""
+
+from enum import StrEnum
+
+
+class UserRole(StrEnum):
+    ANALYST = "ANALYST"
+    SUPERVISOR = "SUPERVISOR"
+    ADMIN = "ADMIN"
+
+
+class CaseStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    ARCHIVED = "ARCHIVED"
+    RESTRICTED = "RESTRICTED"
+
+
+class AccessLevel(StrEnum):
+    READ = "READ"
+    ANALYZE = "ANALYZE"
+    ADMIN = "ADMIN"
+
+
+class BatchStatus(StrEnum):
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+class EntityType(StrEnum):
+    PERSON = "PERSON"
+    PHONE = "PHONE"
+    VEHICLE = "VEHICLE"
+    FINANCIAL_ACCOUNT = "FINANCIAL_ACCOUNT"
+    LOCATION = "LOCATION"
+    ORGANIZATION = "ORGANIZATION"
+
+
+class EvidenceSourceType(StrEnum):
+    FIR = "FIR"
+    CDR = "CDR"
+    UPI = "UPI"
+    VEHICLE_ANPR = "VEHICLE_ANPR"
+    LOCATION_GEO = "LOCATION_GEO"
+    CCTNS_RECORD = "CCTNS_RECORD"
+
+
+class RelationshipType(StrEnum):
+    CDR_CALL = "CDR_CALL"
+    UPI_TRANSFER = "UPI_TRANSFER"
+    OWNS_PHONE = "OWNS_PHONE"
+    OWNS_ACCOUNT = "OWNS_ACCOUNT"
+    OWNS_VEHICLE = "OWNS_VEHICLE"
+    ASSOCIATED_LOCATION = "ASSOCIATED_LOCATION"
+    LOGISTICS_SIGHTING = "LOGISTICS_SIGHTING"
+    PROPERTY_CUSTODY = "PROPERTY_CUSTODY"
+    POTENTIAL_CONTINUITY = "POTENTIAL_CONTINUITY"
+
+
+class AuditDecision(StrEnum):
+    AUTHORIZED = "AUTHORIZED"
+    DENIED = "DENIED"
+
+
+class ResolutionCandidateStatus(StrEnum):
+    PENDING_REVIEW = "PENDING_REVIEW"
+    CONFIRMED_SEPARATE = "CONFIRMED_SEPARATE"
+    NEEDS_INVESTIGATION = "NEEDS_INVESTIGATION"
+
+
+class CaseLifecycleStatus(StrEnum):
+    DRAFT = "DRAFT"
+    ACTIVE = "ACTIVE"
+    UNDER_REVIEW = "UNDER_REVIEW"
+    CLOSED = "CLOSED"
+
+
+class AssignmentHistoryAction(StrEnum):
+    ASSIGNED = "ASSIGNED"
+    UPDATED = "UPDATED"
+    REVOKED = "REVOKED"
+
+
+class TaskPriority(StrEnum):
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CRITICAL = "CRITICAL"
+
+
+class TaskStatus(StrEnum):
+    OPEN = "OPEN"
+    IN_PROGRESS = "IN_PROGRESS"
+    BLOCKED = "BLOCKED"
+    COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
+
+
+class EvidenceReviewStatus(StrEnum):
+    PENDING_REVIEW = "PENDING_REVIEW"
+    UNDER_REVIEW = "UNDER_REVIEW"
+    REVIEWED = "REVIEWED"
+    REQUIRES_FURTHER_INVESTIGATION = "REQUIRES_FURTHER_INVESTIGATION"
+
+
+class SupervisorReviewDecision(StrEnum):
+    APPROVED_FOR_CLOSURE = "APPROVED_FOR_CLOSURE"
+    RETURNED_FOR_FURTHER_WORK = "RETURNED_FOR_FURTHER_WORK"

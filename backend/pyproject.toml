@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexus-crimenet-backend"
+version = "2.0.0"
+description = "Evidence-grounded network intelligence platform backend"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.3.0",
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13.0",
+    "psycopg[binary]>=3.2.0",
+    "networkx>=3.3",
+    "argon2-cffi>=23.1.0",
+    "PyJWT>=2.9.0",
+]
+
+[project.optional-dependencies]
+ml = [
+    "scipy>=1.13.0",
+    "scikit-learn>=1.5.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+    "ruff>=0.6.0",
+    "scipy>=1.13.0",
+    "scikit-learn>=1.5.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v --tb=short"
+markers = [
+    "postgres: integration tests requiring a live isolated PostgreSQL 16 test database",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 110
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.Path",
+    "fastapi.Header",
+    "fastapi.Body",
+    "app.api.deps.require_permission",
+    "app.api.deps.require_case_access",
+]
