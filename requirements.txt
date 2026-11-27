@@ -1,4 +1,6 @@
-# Slim production runtime dependencies for Vercel Python Functions (excludes optional scipy/scikit-learn)
+# Slim production runtime dependencies for Vercel Python Functions.
+# Includes pinned numpy for NetworkX PageRank (_pagerank_numpy fallback when scipy is absent);
+# scipy and scikit-learn remain excluded to keep the Linux bundle under Vercel's 250 MB limit.
 fastapi>=0.115.0
 uvicorn>=0.30.0
 pydantic>=2.7.0
@@ -7,5 +9,6 @@ sqlalchemy>=2.0.30
 alembic>=1.13.0
 psycopg[binary]>=3.2.0
 networkx>=3.3
+numpy==2.5.3
 argon2-cffi>=23.1.0
 PyJWT>=2.9.0

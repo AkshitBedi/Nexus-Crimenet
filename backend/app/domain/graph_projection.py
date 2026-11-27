@@ -124,7 +124,12 @@ def build_analytical_projection(
         betweenness = {n: 0.0 for n in projection.nodes()}
         raw_communities = [{n} for n in sorted(projection.nodes())]
     else:
-        pagerank = nx.pagerank(projection, weight="weight")
+        try:
+            pagerank = nx.pagerank(projection, weight="weight")
+        except ImportError:
+            from networkx.algorithms.link_analysis.pagerank_alg import _pagerank_numpy
+
+            pagerank = _pagerank_numpy(projection, weight="weight")
         betweenness = nx.betweenness_centrality(projection, weight="distance", normalized=True)
         raw_communities = list(
             nx.community.louvain_communities(projection, weight="weight", seed=louvain_seed)
