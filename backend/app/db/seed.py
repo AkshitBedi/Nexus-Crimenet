@@ -263,8 +263,9 @@ def _ensure_assignment(
     user: User,
     case: Case,
     access_level: AccessLevel,
-    granted_by: User,
+    granted_by: User | None,
     result: SeedResult,
+    enforce_access_level: bool = False,
 ) -> None:
     existing = db.scalar(
         select(CaseAssignment).where(
@@ -273,6 +274,9 @@ def _ensure_assignment(
         )
     )
     if existing is not None:
+        if enforce_access_level and existing.access_level != access_level:
+            existing.access_level = access_level
+            db.flush()
         return
 
     db.add(
@@ -280,7 +284,7 @@ def _ensure_assignment(
             user_id=user.id,
             case_id=case.id,
             access_level=access_level,
-            granted_by=granted_by.id,
+            granted_by=granted_by.id if granted_by is not None else None,
         )
     )
     db.flush()
@@ -334,6 +338,127 @@ def _anchor_evidence_if_missing(
     )
     db.flush()
     result.provenance_blocks_created += 1
+
+
+def _seed_fir402_case_data(
+    db: Session,
+    *,
+    case_402: Case,
+    created_by_user_id: Any,
+    result: SeedResult,
+) -> None:
+    """Idempotently populate synthetic FIR-402 batch, entities, evidence, provenance, and relationships."""
+    batch_402 = db.scalar(
+        select(IngestionBatch).where(
+            IngestionBatch.case_id == case_402.id,
+            IngestionBatch.batch_label == "synthetic-seed-fir402-v1",
+        )
+    )
+    if batch_402 is None:
+        batch_402 = IngestionBatch(
+            case_id=case_402.id,
+            source_name="synthetic_sih_prototype_seed",
+            batch_label="synthetic-seed-fir402-v1",
+            status=BatchStatus.COMPLETED,
+            record_count=len(FIR402_EVIDENCE),
+            created_by=created_by_user_id,
+        )
+        db.add(batch_402)
+        db.flush()
+
+    entity_by_ref: dict[str, Entity] = {}
+    for item in FIR402_ENTITIES:
+        entity = db.scalar(
+            select(Entity).where(
+                Entity.case_id == case_402.id,
+                Entity.canonical_key == item["key"],
+            )
+        )
+        if entity is None:
+            entity = Entity(
+                case_id=case_402.id,
+                entity_type=item["type"],
+                canonical_key=item["key"],
+                display_label=item["label"],
+                attributes=item["attrs"],
+            )
+            db.add(entity)
+            db.flush()
+            result.entities_created += 1
+        entity_by_ref[item["ref"]] = entity
+
+    evidence_by_code: dict[str, EvidenceRecord] = {}
+    for ev_item in FIR402_EVIDENCE:
+        occurred = _ts(ev_item["occurred_at"])
+        payload_hash = hash_canonical_payload(ev_item["payload"])
+
+        src_rec = db.scalar(
+            select(SourceRecord).where(
+                SourceRecord.case_id == case_402.id,
+                SourceRecord.external_record_id == ev_item["code"],
+            )
+        )
+        if src_rec is None:
+            src_rec = SourceRecord(
+                case_id=case_402.id,
+                batch_id=batch_402.id,
+                external_record_id=ev_item["code"],
+                source_type=ev_item["type"],
+                raw_content=ev_item["payload"],
+                content_sha256=payload_hash,
+                received_at=occurred,
+            )
+            db.add(src_rec)
+            db.flush()
+
+        ev_rec = db.scalar(
+            select(EvidenceRecord).where(
+                EvidenceRecord.case_id == case_402.id,
+                EvidenceRecord.evidence_code == ev_item["code"],
+            )
+        )
+        if ev_rec is None:
+            ev_rec = EvidenceRecord(
+                case_id=case_402.id,
+                source_record_id=src_rec.id,
+                evidence_code=ev_item["code"],
+                source_type=ev_item["type"],
+                source_agency=ev_item["agency"],
+                occurred_at=occurred,
+                raw_payload=ev_item["payload"],
+                canonical_sha256=payload_hash,
+            )
+            db.add(ev_rec)
+            db.flush()
+            result.evidence_created += 1
+
+        _anchor_evidence_if_missing(db, case=case_402, evidence=ev_rec, result=result)
+        evidence_by_code[ev_item["code"]] = ev_rec
+
+    existing_rel_codes: set[str] = set()
+    for rel_row in db.scalars(select(Relationship).where(Relationship.case_id == case_402.id)):
+        code = (rel_row.attributes or {}).get("seed_edge_code")
+        if code:
+            existing_rel_codes.add(str(code))
+
+    for rel_item in FIR402_RELATIONSHIPS:
+        if rel_item["code"] in existing_rel_codes:
+            continue
+        db.add(
+            Relationship(
+                case_id=case_402.id,
+                source_entity_id=entity_by_ref[rel_item["src"]].id,
+                target_entity_id=entity_by_ref[rel_item["tgt"]].id,
+                evidence_id=evidence_by_code[rel_item["ev"]].id,
+                relation_type=rel_item["type"],
+                label=rel_item["label"],
+                weight=rel_item["w"],
+                occurred_at=_ts(rel_item["at"]),
+                attributes={"seed_edge_code": rel_item["code"]},
+            )
+        )
+        db.flush()
+        result.relationships_created += 1
 
 
 def seed_database(
@@ -433,121 +558,13 @@ def seed_database(
         result=result,
     )
 
-    # Seed FIR-402 IngestionBatch
-    batch_402 = db.scalar(
-        select(IngestionBatch).where(
-            IngestionBatch.case_id == case_402.id,
-            IngestionBatch.batch_label == "synthetic-seed-fir402-v1",
-        )
+    # Seed FIR-402 IngestionBatch and synthetic case data
+    _seed_fir402_case_data(
+        db,
+        case_402=case_402,
+        created_by_user_id=admin.id,
+        result=result,
     )
-    if batch_402 is None:
-        batch_402 = IngestionBatch(
-            case_id=case_402.id,
-            source_name="synthetic_sih_prototype_seed",
-            batch_label="synthetic-seed-fir402-v1",
-            status=BatchStatus.COMPLETED,
-            record_count=len(FIR402_EVIDENCE),
-            created_by=admin.id,
-        )
-        db.add(batch_402)
-        db.flush()
-
-    # Seed FIR-402 Entities
-    entity_by_ref: dict[str, Entity] = {}
-    for item in FIR402_ENTITIES:
-        entity = db.scalar(
-            select(Entity).where(
-                Entity.case_id == case_402.id,
-                Entity.canonical_key == item["key"],
-            )
-        )
-        if entity is None:
-            entity = Entity(
-                case_id=case_402.id,
-                entity_type=item["type"],
-                canonical_key=item["key"],
-                display_label=item["label"],
-                attributes=item["attrs"],
-            )
-            db.add(entity)
-            db.flush()
-            result.entities_created += 1
-        entity_by_ref[item["ref"]] = entity
-
-    # Seed FIR-402 SourceRecords, EvidenceRecords, and ProvenanceBlocks
-    evidence_by_code: dict[str, EvidenceRecord] = {}
-    for ev_item in FIR402_EVIDENCE:
-        occurred = _ts(ev_item["occurred_at"])
-        payload_hash = hash_canonical_payload(ev_item["payload"])
-
-        src_rec = db.scalar(
-            select(SourceRecord).where(
-                SourceRecord.case_id == case_402.id,
-                SourceRecord.external_record_id == ev_item["code"],
-            )
-        )
-        if src_rec is None:
-            src_rec = SourceRecord(
-                case_id=case_402.id,
-                batch_id=batch_402.id,
-                external_record_id=ev_item["code"],
-                source_type=ev_item["type"],
-                raw_content=ev_item["payload"],
-                content_sha256=payload_hash,
-                received_at=occurred,
-            )
-            db.add(src_rec)
-            db.flush()
-
-        ev_rec = db.scalar(
-            select(EvidenceRecord).where(
-                EvidenceRecord.case_id == case_402.id,
-                EvidenceRecord.evidence_code == ev_item["code"],
-            )
-        )
-        if ev_rec is None:
-            ev_rec = EvidenceRecord(
-                case_id=case_402.id,
-                source_record_id=src_rec.id,
-                evidence_code=ev_item["code"],
-                source_type=ev_item["type"],
-                source_agency=ev_item["agency"],
-                occurred_at=occurred,
-                raw_payload=ev_item["payload"],
-                canonical_sha256=payload_hash,
-            )
-            db.add(ev_rec)
-            db.flush()
-            result.evidence_created += 1
-
-        _anchor_evidence_if_missing(db, case=case_402, evidence=ev_rec, result=result)
-        evidence_by_code[ev_item["code"]] = ev_rec
-
-    # Seed FIR-402 individual dated Relationship observations
-    existing_rel_codes: set[str] = set()
-    for rel_row in db.scalars(select(Relationship).where(Relationship.case_id == case_402.id)):
-        code = (rel_row.attributes or {}).get("seed_edge_code")
-        if code:
-            existing_rel_codes.add(str(code))
-
-    for rel_item in FIR402_RELATIONSHIPS:
-        if rel_item["code"] in existing_rel_codes:
-            continue
-        db.add(
-            Relationship(
-                case_id=case_402.id,
-                source_entity_id=entity_by_ref[rel_item["src"]].id,
-                target_entity_id=entity_by_ref[rel_item["tgt"]].id,
-                evidence_id=evidence_by_code[rel_item["ev"]].id,
-                relation_type=rel_item["type"],
-                label=rel_item["label"],
-                weight=rel_item["w"],
-                occurred_at=_ts(rel_item["at"]),
-                attributes={"seed_edge_code": rel_item["code"]},
-            )
-        )
-        db.flush()
-        result.relationships_created += 1
 
     # Seed isolated restricted FIR-999 synthetic records (for authorization & leakage tests)
     batch_999 = db.scalar(
@@ -672,6 +689,63 @@ def seed_database(
     return result
 
 
+def seed_demo_account(
+    db: Session,
+    *,
+    demo_password: str | None = None,
+    reset_password: bool = False,
+) -> SeedResult:
+    """Idempotently provision a read-only synthetic ANALYST demo account scoped exclusively to FIR-402.
+
+    Never creates ADMIN or SUPERVISOR accounts and requires SEED_DEMO_PASSWORD in production.
+    """
+    settings = get_settings()
+    resolved_demo_pwd = demo_password or settings.seed_demo_password
+    existing_demo = db.scalar(select(User).where(User.username == "Demo-Analyst"))
+
+    if settings.environment == "production" and not resolved_demo_pwd:
+        if reset_password or existing_demo is None:
+            raise RuntimeError(
+                "Production demo seeding requires explicit SEED_DEMO_PASSWORD environment variable"
+            )
+
+    result = SeedResult()
+    demo_user = _get_or_create_user(
+        db,
+        username="Demo-Analyst",
+        full_name="Demo Analyst (Read-Only Synthetic Demo)",
+        role=UserRole.ANALYST,
+        env_password=resolved_demo_pwd,
+        result=result,
+        reset_password=reset_password,
+    )
+    case_402 = _get_or_create_case(
+        db,
+        case_code="FIR-402",
+        title="Interstate Extortion Network (Synthetic Demo)",
+        description="Synthetic multi-source investigation recreating FIR-402 CDR, UPI, and ANPR patterns.",
+        status=CaseStatus.ACTIVE,
+        result=result,
+    )
+    _ensure_assignment(
+        db,
+        user=demo_user,
+        case=case_402,
+        access_level=AccessLevel.READ,
+        granted_by=None,
+        result=result,
+        enforce_access_level=True,
+    )
+    _seed_fir402_case_data(
+        db,
+        case_402=case_402,
+        created_by_user_id=demo_user.id,
+        result=result,
+    )
+    db.commit()
+    return result
+
+
 def write_local_dev_credentials(
     passwords: dict[str, str],
     *,
@@ -698,8 +772,13 @@ def write_local_dev_credentials(
 
 
 def main() -> None:
-    """CLI entrypoint: python -m app.db.seed [--reset-passwords] [--show-dev-credentials]"""
+    """CLI entrypoint: python -m app.db.seed [--demo-only] [--reset-passwords] [--show-dev-credentials]"""
     parser = argparse.ArgumentParser(description="Seed synthetic Nexus-CrimeNet data")
+    parser.add_argument(
+        "--demo-only",
+        action="store_true",
+        help="Idempotently provision only the read-only Demo-Analyst account and synthetic FIR-402 case.",
+    )
     parser.add_argument(
         "--reset-passwords",
         action="store_true",
@@ -727,14 +806,18 @@ def main() -> None:
 
     db = SessionLocal()
     try:
-        res = seed_database(db, reset_passwords=args.reset_passwords)
+        res = (
+            seed_demo_account(db, reset_password=args.reset_passwords)
+            if args.demo_only
+            else seed_database(db, reset_passwords=args.reset_passwords)
+        )
         print(
             f"Seed complete: users={res.users_created}, cases={res.cases_created}, "
             f"assignments={res.assignments_created}, entities={res.entities_created}, "
             f"evidence={res.evidence_created}, relationships={res.relationships_created}, "
             f"provenance_blocks={res.provenance_blocks_created}"
         )
-        if res.generated_passwords:
+        if res.generated_passwords and settings.environment != "production":
             saved_path = write_local_dev_credentials(res.generated_passwords, target_path=cred_path)
             print(f"Ephemeral local-dev credentials written to gitignored {saved_path}:")
             for username, pwd in res.generated_passwords.items():

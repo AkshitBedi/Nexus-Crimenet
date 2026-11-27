@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/authStore";
 
 export function LoginPage() {
+  const demoUsername = import.meta.env.VITE_DEMO_USERNAME?.trim() || "Demo-Analyst";
+  const demoPassword = import.meta.env.VITE_DEMO_PASSWORD ?? "";
   const navigate = useNavigate();
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
@@ -25,21 +27,13 @@ export function LoginPage() {
     return <Navigate to="/workspace" replace />;
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmedUser = username.trim();
-    if (!trimmedUser || !password) {
-      setErrorMessage("Enter both username and password to authenticate.");
-      setErrorStatus(null);
-      return;
-    }
-
+  async function authenticate(targetUsername: string, targetPassword: string) {
     setSubmitting(true);
     setErrorMessage(null);
     setErrorStatus(null);
 
     try {
-      const tokenRes = await login(trimmedUser, password);
+      const tokenRes = await login(targetUsername, targetPassword);
       setSession(tokenRes.access_token, tokenRes.user, tokenRes.expires_at);
       navigate("/workspace", { replace: true });
     } catch (err: unknown) {
@@ -60,6 +54,27 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedUser = username.trim();
+    if (!trimmedUser || !password) {
+      setErrorMessage("Enter both username and password to authenticate.");
+      setErrorStatus(null);
+      return;
+    }
+
+    await authenticate(trimmedUser, password);
+  }
+
+  async function handleExploreDemo() {
+    if (!demoPassword) {
+      return;
+    }
+    setUsername(demoUsername);
+    setPassword(demoPassword);
+    await authenticate(demoUsername, demoPassword);
   }
 
   return (
@@ -191,6 +206,43 @@ export function LoginPage() {
                   {submitting ? "Authenticating…" : "Sign In to Workspace"}
                 </Button>
               </form>
+
+              {demoPassword && (
+                <div className="space-y-2.5 rounded-md border border-border bg-background/60 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Explore Public Recruiter Demo
+                    </span>
+                    <Badge variant="muted">Read-Only ANALYST · FIR-402</Badge>
+                  </div>
+                  <p className="text-[11px] text-foreground-secondary">
+                    100% synthetic case data. Restricted to read-only inspection on{" "}
+                    <code>FIR-402</code>; mutating and administrative actions are disabled.
+                  </p>
+                  <div className="grid gap-1.5 rounded-sm border border-border bg-surface px-2.5 py-2 font-mono text-[11px] sm:grid-cols-2">
+                    <div>
+                      <span className="text-foreground-secondary">Username: </span>
+                      <code data-testid="demo-username">{demoUsername}</code>
+                    </div>
+                    <div>
+                      <span className="text-foreground-secondary">Password: </span>
+                      <code data-testid="demo-password">{demoPassword}</code>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full"
+                    size="lg"
+                    disabled={submitting}
+                    onClick={handleExploreDemo}
+                    data-testid="explore-demo-button"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {submitting ? "Signing in to Demo…" : "Explore Demo"}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </section>

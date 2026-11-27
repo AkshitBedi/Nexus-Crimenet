@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     seed_analyst_password: str | None = None
     seed_supervisor_password: str | None = None
     seed_admin_password: str | None = None
+    seed_demo_password: str | None = None
     dev_credentials_file: str = ".dev-credentials.json"
 
     rate_limit_enabled: bool = True

@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
 import { useAuthStore } from "@/store/authStore";
+import { DEMO_ANALYST, server } from "@/test/mswServer";
 
 function renderApp(initialRoute = "/workspace") {
   const client = new QueryClient({
@@ -100,5 +102,40 @@ describe("Authentication and lazy route session boundaries", () => {
       expect(screen.getByText(/Investigator Sign In/i)).toBeInTheDocument();
     });
     expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it("displays public demo credentials and logs in with one click via Explore Demo", async () => {
+    vi.stubEnv("VITE_DEMO_USERNAME", "Demo-Analyst");
+    vi.stubEnv("VITE_DEMO_PASSWORD", "DemoRecruiterPass!2026");
+
+    server.use(
+      http.post("/api/v1/auth/login", async ({ request }) => {
+        const body = (await request.json()) as { username: string; password: string };
+        if (body.username === "Demo-Analyst" && body.password === "DemoRecruiterPass!2026") {
+          return HttpResponse.json({
+            access_token: "token-demo-analyst",
+            token_type: "bearer",
+            expires_at: "2026-12-31T23:59:59Z",
+            user: { ...DEMO_ANALYST, username: "Demo-Analyst" },
+          });
+        }
+        return HttpResponse.json({ error: { code: "INVALID", message: "Invalid" } }, { status: 401 });
+      }),
+    );
+
+    try {
+      renderApp("/login");
+      expect(await screen.findByTestId("demo-username")).toHaveTextContent("Demo-Analyst");
+      expect(screen.getByTestId("demo-password")).toHaveTextContent("DemoRecruiterPass!2026");
+
+      fireEvent.click(screen.getByTestId("explore-demo-button"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("cytoscape-stage")).toBeInTheDocument();
+      });
+      expect(useAuthStore.getState().accessToken).toBe("token-demo-analyst");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

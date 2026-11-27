@@ -26,11 +26,14 @@
 | `SEED_ANALYST_PASSWORD` | For Prod Seed | Password for seeded `Analyst-007` demo account (never committed) | Set via secret manager |
 | `SEED_SUPERVISOR_PASSWORD` | For Prod Seed | Password for seeded `Supervisor-01` demo account (never committed) | Set via secret manager |
 | `SEED_ADMIN_PASSWORD` | For Prod Seed | Password for seeded `Admin-01` demo account (never committed) | Set via secret manager |
+| `SEED_DEMO_PASSWORD` | For Public Demo | Password for read-only `Demo-Analyst` account (`--demo-only`, scoped to `FIR-402`) | Set via secret manager |
 
 ### Frontend (Vite / Vercel)
 | Variable | Required | Description | Example |
 |---|---|---|---|
-| `VITE_API_BASE_URL` | Yes | Build-time FastAPI base URL (must include `/api/v1`) | `https://api.nexus-crimenet.example.com/api/v1` |
+| `VITE_API_BASE_URL` | Yes | Build-time FastAPI base URL (must include `/api/v1`) | `/api/v1` (Vercel same-origin) |
+| `VITE_DEMO_USERNAME` | No | Public demo username shown in the "Explore Demo" login card | `Demo-Analyst` |
+| `VITE_DEMO_PASSWORD` | No | When set, enables the visible "Explore Demo" one-click login card | Set in Vercel Env Vars |
 
 ---
 
@@ -79,6 +82,10 @@ cd backend
 # Seed synthetic FIR-402 & FIR-999 demo dataset (in ENVIRONMENT=production, export
 # SEED_ANALYST_PASSWORD, SEED_SUPERVISOR_PASSWORD, and SEED_ADMIN_PASSWORD first)
 ..\.venv\Scripts\python.exe -m app.db.seed
+
+# Or provision ONLY the public read-only Demo-Analyst account + FIR-402 (never creates ADMIN/SUPERVISOR)
+$env:SEED_DEMO_PASSWORD = "<public-demo-password>"
+..\.venv\Scripts\python.exe -m app.db.seed --demo-only
 ```
 
 ### C. Standalone Production Build Verification
